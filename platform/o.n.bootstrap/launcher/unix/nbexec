@@ -236,6 +236,20 @@ fi
 
 jdkhome=`absolutize_path "$jdkhome"`
 
+# A packaged macOS launcher may host the selected JVM in the app executable.
+# ZIP and other platforms keep using the ordinary Java launcher.
+java_launcher="${jdkhome}/bin/java"
+java_launcher_options=""
+if [ "`uname -s`" = Darwin ] && [ -n "$NB_MAC_JAVA_LAUNCHER" ]; then
+    if [ ! -x "$NB_MAC_JAVA_LAUNCHER" ]; then
+        echo "Configured macOS JVM launcher is not executable: $NB_MAC_JAVA_LAUNCHER" >&2
+        exit 2
+    fi
+    java_launcher="$NB_MAC_JAVA_LAUNCHER"
+    java_launcher_options="--nb-macos-java $(doubleQuoteArg "$jdkhome")"
+fi
+
+
 args="--userdir `doubleQuoteArg \"${userdir}\"` $args"
 
 args="--cachedir `doubleQuoteArg \"${cachedir}\"` $args"
@@ -310,7 +324,7 @@ build_cp() {
 }
 
 do_run_updater() {
-    eval '"$jdkhome/bin/java"' -classpath '"${updatercp}"' "$jargs" '-Dnetbeans.user="$userdir"' $updater_class "$args"
+    eval '"$java_launcher"' "$java_launcher_options" -classpath '"${updatercp}"' "$jargs" '-Dnetbeans.user="$userdir"' $updater_class "$args"
     construct_cp
 }
 
@@ -458,7 +472,7 @@ while [ "$restart" ] ; do
     #
     delete_new_clusters_file
     rm -f "${restart_file}"
-    eval ${_NB_PROFILE_CMD} '"${jdkhome}/bin/java"' '-Djdk.home="${jdkhome}"' -classpath '"$cp"' \
+    eval ${_NB_PROFILE_CMD} '"$java_launcher"' "$java_launcher_options" '-Djdk.home="${jdkhome}"' -classpath '"$cp"' \
         "$jargs" org.netbeans.Main "$args" '<&0' '&'
     PID=$!
     trap "kill $PID" EXIT
@@ -485,12 +499,15 @@ while [ "$restart" ] ; do
     if [ "$run_updater" ] ; then
         do_run_updater
         restart="yes"
-    else
-        if [ ! -f "${restart_file}" ] ; then
-            # will fall thru loop and exit
-            restart=""
-        fi
+    elif [ ! -f "${restart_file}" ] ; then
+        restart=""
     fi
+    if [ "$restart" ] && [ "`uname -s`" = Darwin ] && [ -n "$NB_MAC_JAVA_LAUNCHER" ]; then
+        # All bundle restarts, including post-update, reopen through LaunchServices.
+        "$NB_MAC_JAVA_LAUNCHER" --nb-macos-reopen "$$" </dev/null &
+        exit 0
+    fi
+
 
 done
 # and we exit.

@@ -133,10 +133,13 @@ nbexec=`echo "$progdir"/../platform*/lib/nbexec`
 
 case "`uname`" in
     Darwin*)
+        mac_dock_options='-J-Xdock:name="${APP_DOCK_NAME}" "-J-Xdock:icon=$progdir/../../$APPNAME.icns"'
+        if [ -n "$NB_MAC_JAVA_LAUNCHER" ] && [ -x "$NB_MAC_JAVA_LAUNCHER" ]; then
+            mac_dock_options=""
+        fi
         eval exec sh '"$nbexec"' \
             --jdkhome '"$jdkhome"' \
-            -J-Xdock:name='"$APP_DOCK_NAME"' \
-            '"-J-Xdock:icon=$progdir/../../$APPNAME.icns"' \
+            "$mac_dock_options" \
             --clusters '"$clusters"' \
             --userdir '"${userdir}"' \
             --cachedir '"${cachedir}"' \

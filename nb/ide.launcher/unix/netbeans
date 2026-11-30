@@ -172,10 +172,15 @@ launchNbexec() {
 # but it doesn't get propagated into the executed java VM. 
 case "`uname`" in
     Darwin*)
-        eval launchNbexec \
+        launchMacNbexec() {
+            if [ -n "$NB_MAC_JAVA_LAUNCHER" ] && [ -x "$NB_MAC_JAVA_LAUNCHER" ]; then
+                launchNbexec "$@"
+            else
+                launchNbexec -J-Xdock:name=NetBeans "-J-Xdock:icon=$basedir/nb/netbeans.icns" "$@"
+            fi
+        }
+        eval launchMacNbexec \
             --jdkhome '"$netbeans_jdkhome"' \
-            -J-Xdock:name=NetBeans \
-            '"-J-Xdock:icon=$basedir/nb/netbeans.icns"' \
             --branding nb \
             --clusters '"$netbeans_clusters"' \
             -J-Dnetbeans.importclass=org.netbeans.upgrade.AutoUpgrade \
